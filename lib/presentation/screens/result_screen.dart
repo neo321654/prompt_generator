@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
+import '../../core/error/failures.dart';
 import '../../logic/bloc/prompt_bloc.dart';
 
 class ResultScreen extends StatelessWidget {
@@ -16,24 +17,25 @@ class ResultScreen extends StatelessWidget {
           padding: const EdgeInsets.all(24.0),
           child: BlocBuilder<PromptBloc, PromptState>(
             builder: (context, state) {
-              if (state is PromptLoading) {
-                return _buildLoading(context);
-              } else if (state is PromptSuccess) {
-                return _buildSuccess(context, state);
-              } else if (state is PromptFailure) {
-                return _buildFailure(context, state);
-              } else {
-                // Should not happen usually if navigated correctly, but handle gracefully
-                return const Center(child: Text('Something went wrong'));
-              }
+              return switch (state) {
+                PromptLoading() => const _LoadingView(),
+                PromptSuccess() => _SuccessView(state: state),
+                PromptFailure() => _FailureView(state: state),
+                _ => const Center(child: Text('Something went wrong')),
+              };
             },
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildLoading(BuildContext context) {
+class _LoadingView extends StatelessWidget {
+  const _LoadingView();
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -54,8 +56,14 @@ class ResultScreen extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _buildSuccess(BuildContext context, PromptSuccess state) {
+class _SuccessView extends StatelessWidget {
+  final PromptSuccess state;
+  const _SuccessView({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,7 +77,7 @@ class ResultScreen extends StatelessWidget {
                 fit: BoxFit.cover,
                 loadingBuilder: (context, child, loadingProgress) {
                   if (loadingProgress == null) return child;
-                  return Center(child: CircularProgressIndicator());
+                  return const Center(child: CircularProgressIndicator());
                 },
                 errorBuilder: (context, error, stackTrace) => const Icon(
                   Icons.broken_image,
@@ -106,8 +114,20 @@ class ResultScreen extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _buildFailure(BuildContext context, PromptFailure state) {
+class _FailureView extends StatelessWidget {
+  final PromptFailure state;
+  const _FailureView({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final failure = state.failure;
+    String errorMessage = 'An unexpected error occurred.';
+    if (failure is ServerFailure) {
+      errorMessage = failure.message;
+    }
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -117,7 +137,7 @@ class ResultScreen extends StatelessWidget {
           Text('Oops!', style: Theme.of(context).textTheme.headlineMedium),
           const Gap(8),
           Text(
-            state.error,
+            errorMessage,
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.grey),
           ),

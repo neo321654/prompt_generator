@@ -10,7 +10,6 @@ class AppTheme {
         seedColor: const Color(0xFF6C63FF), // Modern purple
         brightness: Brightness.dark,
         surface: const Color(0xFF121212),
-        background: const Color(0xFF121212),
       ),
       textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
       inputDecorationTheme: InputDecorationTheme(
