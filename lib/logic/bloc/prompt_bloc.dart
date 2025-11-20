@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../data/services/mock_api_service.dart';
+import '../../core/error/failures.dart';
+import '../../domain/repositories/prompt_repository.dart';
 
 // Events
 abstract class PromptEvent extends Equatable {
@@ -58,21 +59,21 @@ class PromptSuccess extends PromptState {
 }
 
 class PromptFailure extends PromptState {
-  final String error;
+  final Failure failure;
 
-  const PromptFailure({required this.error, super.prompt});
+  const PromptFailure({required this.failure, super.prompt});
 
   @override
-  List<Object> get props => [error, prompt];
+  List<Object> get props => [failure, prompt];
 }
 
 // Bloc
 class PromptBloc extends Bloc<PromptEvent, PromptState> {
-  final MockApiService _apiService;
+  final PromptRepository _repository;
 
-  PromptBloc({required MockApiService apiService})
-    : _apiService = apiService,
-      super(const PromptInitial()) {
+  PromptBloc({required PromptRepository repository})
+      : _repository = repository,
+        super(const PromptInitial()) {
     on<PromptEntered>(_onPromptEntered);
     on<GeneratePressed>(_onGeneratePressed);
     on<ResetRequested>(_onResetRequested);
@@ -80,11 +81,7 @@ class PromptBloc extends Bloc<PromptEvent, PromptState> {
   }
 
   void _onPromptEntered(PromptEntered event, Emitter<PromptState> emit) {
-    // Only update prompt if we are in Initial or Failure state (or Success if we allow editing there, but requirement says "New prompt" returns to screen 1)
-    // Actually, the prompt is entered on Screen 1.
-    if (state is PromptInitial) {
-      emit(PromptInitial(prompt: event.prompt));
-    }
+    emit(PromptInitial(prompt: event.prompt));
   }
 
   Future<void> _onGeneratePressed(
@@ -95,21 +92,16 @@ class PromptBloc extends Bloc<PromptEvent, PromptState> {
 
     emit(PromptLoading(prompt: state.prompt));
 
-    try {
-      final imageUrl = await _apiService.generate(state.prompt);
-      emit(PromptSuccess(imageUrl: imageUrl, prompt: state.prompt));
-    } catch (e) {
-      emit(
-        PromptFailure(
-          error: e.toString().replaceAll('Exception: ', ''),
-          prompt: state.prompt,
-        ),
-      );
-    }
+    final result = await _repository.generate(state.prompt);
+
+    result.fold(
+      (failure) => emit(PromptFailure(failure: failure, prompt: state.prompt)),
+      (imageUrl) => emit(PromptSuccess(imageUrl: imageUrl, prompt: state.prompt)),
+    );
   }
 
   void _onResetRequested(ResetRequested event, Emitter<PromptState> emit) {
-    // Return to initial state with the same prompt
+    // Return to initial state but keep the prompt text for user convenience
     emit(PromptInitial(prompt: state.prompt));
   }
 
@@ -117,6 +109,7 @@ class PromptBloc extends Bloc<PromptEvent, PromptState> {
     RetryRequested event,
     Emitter<PromptState> emit,
   ) async {
+    // Re-trigger the generation process
     add(const GeneratePressed());
   }
 }

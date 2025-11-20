@@ -11,19 +11,42 @@ class PromptScreen extends StatefulWidget {
   State<PromptScreen> createState() => _PromptScreenState();
 }
 
-class _PromptScreenState extends State<PromptScreen> {
+class _PromptScreenState extends State<PromptScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _controller = TextEditingController();
+  late AnimationController _animationController;
+  late List<Animation<double>> _animations;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onTextChanged);
+
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
+
+    _animations = List.generate(
+      4,
+      (index) => CurvedAnimation(
+        parent: _animationController,
+        curve: Interval(
+          0.1 * index,
+          0.5 + 0.1 * index,
+          curve: Curves.easeOutCubic,
+        ),
+      ),
+    );
+
+    _animationController.forward();
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onTextChanged);
     _controller.dispose();
+    _animationController.dispose();
     super.dispose();
   }
 
@@ -44,8 +67,8 @@ class _PromptScreenState extends State<PromptScreen> {
               }
             },
             builder: (context, state) {
-              // If we return from result screen, we might want to restore text
-              if (_controller.text != state.prompt && state.prompt.isNotEmpty) {
+              if (_controller.text != state.prompt &&
+                  (state is PromptInitial || state is PromptFailure)) {
                 _controller.text = state.prompt;
                 _controller.selection = TextSelection.fromPosition(
                   TextPosition(offset: _controller.text.length),
@@ -56,48 +79,83 @@ class _PromptScreenState extends State<PromptScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Create Magic',
-                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                  _AnimatedSlideFade(
+                    animation: _animations[0],
+                    child: Text(
+                      'Create Magic',
+                      style:
+                          Theme.of(context).textTheme.headlineLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
                   ),
                   const Gap(8),
-                  Text(
-                    'Turn your words into images',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyLarge?.copyWith(color: Colors.grey),
-                    textAlign: TextAlign.center,
+                  _AnimatedSlideFade(
+                    animation: _animations[1],
+                    child: Text(
+                      'Turn your words into images',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyLarge
+                          ?.copyWith(color: Colors.grey),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                   const Gap(48),
-                  TextField(
-                    controller: _controller,
-                    decoration: const InputDecoration(
-                      hintText: 'Describe what you want to see...',
-                      contentPadding: EdgeInsets.all(20),
+                  _AnimatedSlideFade(
+                    animation: _animations[2],
+                    child: TextField(
+                      controller: _controller,
+                      decoration: const InputDecoration(
+                        hintText: 'Describe what you want to see...',
+                        contentPadding: EdgeInsets.all(20),
+                      ),
+                      maxLines: 3,
+                      style: const TextStyle(fontSize: 16),
                     ),
-                    maxLines: 3,
-                    style: const TextStyle(fontSize: 16),
                   ),
                   const Gap(24),
-                  ElevatedButton(
-                    onPressed: state.prompt.trim().isNotEmpty
-                        ? () {
-                            context.read<PromptBloc>().add(
-                              const GeneratePressed(),
-                            );
-                          }
-                        : null,
-                    child: const Text('Generate'),
+                  _AnimatedSlideFade(
+                    animation: _animations[3],
+                    child: ElevatedButton(
+                      onPressed: state.prompt.trim().isNotEmpty
+                          ? () {
+                              context
+                                  .read<PromptBloc>()
+                                  .add(const GeneratePressed());
+                            }
+                          : null,
+                      child: const Text('Generate'),
+                    ),
                   ),
                 ],
               );
             },
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AnimatedSlideFade extends StatelessWidget {
+  final Animation<double> animation;
+  final Widget child;
+
+  const _AnimatedSlideFade({required this.animation, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.2),
+          end: Offset.zero,
+        ).animate(animation),
+        child: child,
       ),
     );
   }
